@@ -46,9 +46,10 @@ const Snd = {
     const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = this.nb;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(g); g.connect(out); s.start(t); s.stop(t + d);
   },
-  fx(n) {
+  /* op: {tom, v, mat}. Cada toque varia um pouco de altura para não soar repetido. */
+  fx(n, op = {}) {
     if (!this.ac || this.ac.state !== 'running') return;
-    const t = this.ac.currentTime, o = this.f, N = (...a) => this.note(...a);
+    const t = this.ac.currentTime, o = this.f, k = (op.tom || 1) * (.96 + Math.random() * .08), N = (f, a, d, y, v, g, s) => this.note(f * k, a, d, y, v, g, s && s * k);
     ({
       jump: () => N(300, t, .18, 'sine', .5, o, 620),
       shell: () => { N(980, t, .09, 'triangle', .4, o); N(1470, t + .06, .14, 'triangle', .4, o); },
@@ -63,8 +64,16 @@ const Snd = {
       no: () => N(240, t, .2, 'triangle', .35, o, 190),
       power: () => [392, 523, 659, 880, 1175].forEach((f, i) => N(f, t + i * .05, .2, 'square', .13, o)),
       win: () => [523, 523, 523, 698, 880, 784, 1047].forEach((f, i) => N(f, t + [0, .12, .24, .36, .54, .7, .86][i], .3, 'triangle', .5, o)),
+      passo: () => { const m = op.mat === 'madeira'; N(m ? 170 : 110, t, m ? .07 : .05, 'triangle', .16, o, m ? 90 : 70); this.hiss(t, .035, m ? .03 : .07, o); },
+      pouso: () => { N(120, t, .12, 'sine', .25 + (op.v || 0) * .4, o, 55); this.hiss(t, .09, .06 + (op.v || 0) * .15, o); },
       boto: () => { N(1500, t, .12, 'sine', .3, o, 2600); N(2400, t + .13, .16, 'sine', .3, o, 1400); }
     }[n] || (() => {}))();
+  },
+  /* ambiente: marulho da lagoa com vento leve e, de vez em quando, um passarinho */
+  ambiente() {
+    if (!this.ac || this.amb) return; this.hiss(this.ac.currentTime, .01, .0001, this.f); const s = this.ac.createBufferSource(), q = this.ac.createBiquadFilter(), g = this.ac.createGain(), l = this.ac.createOscillator(), lg = this.ac.createGain();
+    s.buffer = this.nb; s.loop = true; s.playbackRate.value = .6; q.type = 'lowpass'; q.frequency.value = 420; g.gain.value = .09; l.frequency.value = .13; lg.gain.value = .05; l.connect(lg); lg.connect(g.gain); s.connect(q); q.connect(g); g.connect(this.f); s.start(); l.start(); this.amb = s;
+    setInterval(() => { if (this.ac.state === 'running' && Math.random() < .35) { const t = this.ac.currentTime, f = 2400 + Math.random() * 900; for (let i = 0; i < 3; i++) this.note(f, t + i * .12, .09, 'sine', .04, this.f, f * 1.25); } }, 4200);
   },
   play(id) { if (this.tune !== id) { this.tune = id; this.step = 0; } },
   seq() {
@@ -83,6 +92,7 @@ const Snd = {
   }
 };
 const _ = null;
+var UI = { open: true }; // trocado pela interface em src/ui/ui.js
 const TUNES = {
   menu: { bpm: 96, wave: 'triangle', ch: [0, 5, 7, 0], min: [], mel: [4, _, 7, _, 9, 7, 4, _, 5, _, 9, _, 12, _, 9, _, 11, _, 7, _, 2, 4, 5, _, 4, _, 0, _, _, _, _, _] },
   centro: { bpm: 126, wave: 'square', ch: [0, 0, 7, 7, 5, 0, 7, 0], min: [], mel: [0, 4, 7, 4, 7, _, 7, _, 9, 7, 4, 0, 4, _, _, _, 2, 5, 7, 5, 7, _, 11, _, 7, 5, 2, _, 7, _, _, _, 9, _, 9, 12, 9, _, 5, _, 7, _, 7, 9, 7, _, 4, _, 5, 4, 2, 4, 5, _, 2, _, 0, _, 4, _, 0, _, _, _] },

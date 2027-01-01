@@ -38,7 +38,8 @@ function hero(i, x, y, s, a = {}) {
   const leg = (px, q) => {
     c.save(); c.translate(px, -21); c.rotate(a.air ? q * .55 : q * sw * .8);
     R(-4.5, 0, 9, 18, k.pele, 4);
-    if (i) { R(-4.5, 11, 9, 5, '#fff', 2); Q('M-5 15h9q7 1 7 6h-16z', '#24324a'); R(-5, 20, 16, 2.5, '#fff', 1); } else E(3, 19, 8, 4, k.pele);
+    const t = i ? ['#e8402f', '#ffd23e', '#f7f7f2'] : ['#f7f7f2', '#2fae6b', '#2fae6b']; // tênis: cabedal, detalhe, biqueira
+    R(-4.5, 10, 9, 5, '#fff', 2); Q('M-5.500 14h10q7 1 8 7h-18z', t[0], '#00000022', .8); Q('M8 16.500q4 1 4.500 4.500h-6z', t[2]); R(-6, 20, 19, 3, '#fff', 1.5); L([-1, 20, 1, 15.500], t[1], 1.6); L([2, 20, 4, 15.500], t[1], 1.6);
     c.restore();
   };
   leg(-6.5, -1); leg(6.5, 1);
@@ -114,6 +115,7 @@ const gente = (x, y, s, camisa, calca, pele, cab) => { c.save(); c.translate(x, 
 const placaMar = (x, y) => { R(x - 2, y - 40, 4, 40, '#7b5a3c'); };
 
 const MARCO = { // largura, altura, desenho
+  centro: [440, 300, () => { MARCO.igreja[2](); c.save(); c.translate(-150, 0); casa(0, 110, 120, '#ffd76a', '#2c6e9e', 3); c.restore(); c.save(); c.translate(164, 0); casa(0, 100, 92, '#ef8a72', '#2f7a53', 3); c.restore(); }],
   casario: [440, 190, () => { casa(-148, 112, 128, '#ffd76a', '#2c6e9e', 3); casa(-34, 110, 92, '#ef8a72', '#2f7a53', 3); casa(74, 100, 132, '#8cc9e6', '#8c3b2b', 3); casa(170, 86, 92, '#f4f0e4', P.azul, 2); }],
   museu: [330, 240, () => { // sobrado branco com escada externa
     R(-120, -150, 240, 150, '#fdf8ea'); R(-120, -10, 240, 10, '#c9bfae'); R(-120, -80, 240, 5, '#e0cf9c'); telhado(0, -150, 240, 36);

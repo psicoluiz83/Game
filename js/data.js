@@ -28,6 +28,7 @@ const LEVELS = [
 ];
 
 const LUGARES = {
+  centro: ['Centro Histórico', 'Ruas de pedra, casas coloridas e muita história. Você ajudou a cuidar de tudo!'],
   casario: ['Casario colonial', 'As casas antigas do Centro são coloridas e guardam a história da cidade, fundada em 1676.'],
   museu: ['Museu Anita Garibaldi', 'Aqui foi a Casa de Câmara e Cadeia. Em 1839, a República Juliana foi proclamada neste lugar.'],
   anita: ['Anita Garibaldi', 'Anita era de Laguna. Corajosa, ela ficou conhecida como a Heroína de Dois Mundos.'],
