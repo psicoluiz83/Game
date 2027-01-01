@@ -1,0 +1,145 @@
+'use strict';
+/* Base do jogo: progresso salvo, som, voz e controles. */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/* ---------- progresso ---------- */
+const Save = {
+  key: 'guardioes-laguna-v1',
+  base: () => ({ stars: {}, stickers: [], shells: 0, hats: ['nenhum'], hat: ['nenhum', 'nenhum'], diff: [1, 0],
+    opt: { music: .5, sfx: .8, voice: true, limit: 0, free: false }, intro: false, end: false, wins: [0, 0], coop: 0, best: {} }),
+  d: null,
+  load() {
+    this.d = this.base();
+    try { const o = JSON.parse(localStorage.getItem(this.key)); if (o) this.d = { ...this.d, ...o, opt: { ...this.d.opt, ...o.opt } }; } catch (e) { /* sem armazenamento */ }
+  },
+  put() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { /* idem */ } },
+  reset() { const opt = this.d.opt; this.d = this.base(); this.d.opt = opt; this.put(); },
+  sticker(id) { if (this.d.stickers.includes(id)) return false; this.d.stickers.push(id); this.put(); return true; }
+};
+Save.load();
+
+/* ---------- som: tudo sintetizado, nenhum arquivo ---------- */
+const Snd = {
+  ac: null, tune: null, step: 0, next: 0,
+  wake() {
+    if (!this.ac) {
+      try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      this.m = this.ac.createGain(); this.m.connect(this.ac.destination);
+      this.f = this.ac.createGain(); this.f.connect(this.ac.destination); this.vol();
+      setInterval(() => this.seq(), 60);
+    }
+    if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+  },
+  vol() { if (!this.ac) return; this.m.gain.value = Save.d.opt.music * .22; this.f.gain.value = Save.d.opt.sfx * .4; },
+  note(f, t, d, type, v, out, slide) {
+    const o = this.ac.createOscillator(), g = this.ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02);
+  },
+  hiss(t, d, v, out) {
+    if (!this.nb) { this.nb = this.ac.createBuffer(1, 22050, 22050); const a = this.nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+    const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = this.nb;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(g); g.connect(out); s.start(t); s.stop(t + d);
+  },
+  fx(n) {
+    if (!this.ac || this.ac.state !== 'running') return;
+    const t = this.ac.currentTime, o = this.f, N = (...a) => this.note(...a);
+    ({
+      jump: () => N(300, t, .18, 'sine', .5, o, 620),
+      shell: () => { N(980, t, .09, 'triangle', .4, o); N(1470, t + .06, .14, 'triangle', .4, o); },
+      trash: () => { N(420, t, .08, 'square', .14, o); N(640, t + .06, .1, 'square', .14, o); },
+      gold: () => [523, 659, 784, 1047].forEach((f, i) => N(f, t + i * .07, .22, 'triangle', .45, o)),
+      hit: () => N(260, t, .25, 'sawtooth', .2, o, 110),
+      stomp: () => N(180, t, .14, 'square', .25, o, 420),
+      spring: () => N(220, t, .35, 'sine', .6, o, 980),
+      splash: () => this.hiss(t, .4, .35, o),
+      pop: () => N(700, t, .08, 'sine', .6, o, 1300),
+      click: () => N(560, t, .07, 'triangle', .35, o),
+      no: () => N(240, t, .2, 'triangle', .35, o, 190),
+      power: () => [392, 523, 659, 880, 1175].forEach((f, i) => N(f, t + i * .05, .2, 'square', .13, o)),
+      win: () => [523, 523, 523, 698, 880, 784, 1047].forEach((f, i) => N(f, t + [0, .12, .24, .36, .54, .7, .86][i], .3, 'triangle', .5, o)),
+      boto: () => { N(1500, t, .12, 'sine', .3, o, 2600); N(2400, t + .13, .16, 'sine', .3, o, 1400); }
+    }[n] || (() => {}))();
+  },
+  play(id) { if (this.tune !== id) { this.tune = id; this.step = 0; } },
+  seq() {
+    if (!this.tune || this.ac.state !== 'running' || Save.d.opt.music <= 0) { this.next = 0; return; }
+    const T = TUNES[this.tune], sp = 60 / T.bpm / 2, now = this.ac.currentTime;
+    if (this.next < now) this.next = now + .05;
+    while (this.next < now + .2) {
+      const i = this.step, bar = Math.floor(i / 8) % T.ch.length, b = i % 8, root = T.ch[bar], t = this.next;
+      const hz = n => 220 * 2 ** (n / 12);
+      if (b === 0 || b === 4) this.note(hz(root - 12 + (b ? 7 : 0)), t, sp * 1.8, 'triangle', .7, this.m);
+      if (b % 2) [0, T.min.includes(bar) ? 3 : 4, 7].forEach(k => this.note(hz(root + k), t, sp * .7, 'sine', .22, this.m));
+      if (b === 2 || b === 6 || (b === 7 && bar % 2)) this.hiss(t, .05, .12, this.m);
+      const n = T.mel[i % T.mel.length]; if (n !== null) this.note(hz(n + 12), t, sp * 1.5, T.wave, .3, this.m);
+      this.step++; this.next += sp;
+    }
+  }
+};
+const _ = null;
+const TUNES = {
+  menu: { bpm: 96, wave: 'triangle', ch: [0, 5, 7, 0], min: [], mel: [4, _, 7, _, 9, 7, 4, _, 5, _, 9, _, 12, _, 9, _, 11, _, 7, _, 2, 4, 5, _, 4, _, 0, _, _, _, _, _] },
+  centro: { bpm: 126, wave: 'square', ch: [0, 0, 7, 7, 5, 0, 7, 0], min: [], mel: [0, 4, 7, 4, 7, _, 7, _, 9, 7, 4, 0, 4, _, _, _, 2, 5, 7, 5, 7, _, 11, _, 7, 5, 2, _, 7, _, _, _, 9, _, 9, 12, 9, _, 5, _, 7, _, 7, 9, 7, _, 4, _, 5, 4, 2, 4, 5, _, 2, _, 0, _, 4, _, 0, _, _, _] },
+  praia: { bpm: 112, wave: 'triangle', ch: [3, 8, 10, 3], min: [], mel: [7, _, 10, 12, _, 10, 7, _, 8, _, 12, _, 15, 12, 8, _, 10, _, 14, _, 12, 10, 5, _, 7, 5, 3, _, _, 7, 3, _] },
+  morro: { bpm: 118, wave: 'triangle', ch: [-2, 5, 3, 5], min: [], mel: [2, _, 5, _, 10, _, 9, 7, 5, _, 9, _, 12, _, _, _, 10, 7, 3, 7, 10, _, 7, _, 9, _, 7, _, 5, _, _, _] },
+  lagoa: { bpm: 104, wave: 'sine', ch: [0, 9, 5, 7], min: [1], mel: [4, _, _, 7, 12, _, 11, _, 9, _, _, 12, 16, _, 12, _, 9, _, 5, _, 9, _, 12, _, 11, _, 7, _, 2, _, _, _] },
+  farol: { bpm: 132, wave: 'square', ch: [-3, 5, 0, 7], min: [0], mel: [9, _, 12, 9, 4, _, 9, _, 5, _, 9, 12, 9, _, _, _, 7, 4, 7, 12, 16, _, 12, _, 14, _, 11, _, 7, _, 11, _] }
+};
+
+/* ---------- narração em português ---------- */
+const Voz = {
+  say(txt) {
+    if (!Save.d.opt.voice || !window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = .98; u.pitch = 1.12;
+      const v = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)).sort((a, b) => /BR/i.test(b.lang) - /BR/i.test(a.lang))[0];
+      if (v) u.voice = v; speechSynthesis.speak(u);
+    } catch (e) { /* aparelho sem voz */ }
+  },
+  stop() { try { speechSynthesis.cancel(); } catch (e) { /* idem */ } }
+};
+
+/* ---------- controles: teclado, toque e controle de videogame ----------
+   l/r/u/d = direções, a = ação. Jogador 0 é Bernardo, 1 é Joaquim. */
+const Inp = {
+  keys: {}, touch: [{}, {}], pad: [{}, {}], now: [{}, {}], was: [{}, {}], pause: false, tap: null, pads: 0, solo: -1,
+  map: [{ l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], a: ['Space', 'KeyF'] },
+    { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], a: ['Enter', 'ShiftRight', 'NumpadEnter', 'Numpad0'] }],
+  read() {
+    const ps = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); this.pads = ps.length;
+    this.pad = [{}, {}]; let start = false;
+    ps.slice(0, 2).forEach((p, i) => {
+      const b = n => !!(p.buttons[n] && p.buttons[n].pressed), x = p.axes[0] || 0, y = p.axes[1] || 0;
+      this.pad[i] = { l: b(14) || x < -.45, r: b(15) || x > .45, u: b(12) || y < -.6, d: b(13) || y > .6, a: b(0) || b(1) || b(2) || b(3) };
+      start = start || b(9);
+    });
+    this.start = start && !this.sWas; this.sWas = start;
+    for (let i = 0; i < 2; i++) {
+      this.was[i] = this.now[i]; const o = {};
+      for (const k of 'lruda') {
+        const on = j => this.map[j][k].some(c => this.keys[c]) || !!this.touch[j][k] || !!this.pad[j][k];
+        o[k] = this.solo < 0 ? on(i) : i === this.solo && (on(0) || on(1));
+      }
+      this.now[i] = o;
+    }
+  },
+  hit(i, k) { return !!this.now[i][k] && !this.was[i][k]; },
+  act(i) { return this.hit(i, 'a') || this.hit(i, 'u'); },
+  clear() { this.keys = {}; this.touch = [{}, {}]; }
+};
+addEventListener('keydown', e => {
+  if (e.target.matches && e.target.matches('input,select')) return;
+  if (/^(Arrow|Space)/.test(e.code) && !UI.open) e.preventDefault();
+  if (!e.repeat) { Inp.keys[e.code] = true; if (e.code === 'Escape' || e.code === 'KeyP') Inp.pause = true; }
+  Snd.wake();
+});
+addEventListener('keyup', e => { Inp.keys[e.code] = false; });
+addEventListener('blur', () => Inp.clear());
+addEventListener('pointerdown', () => Snd.wake());
