@@ -29,6 +29,10 @@ No ar, segurar o pulo abre a pandorga e para baixo faz o pisão. A ação rodopi
 
 Start, Esc ou P pausam. Com dois controles, cada um é de um jogador. Os botões de toque somem quando há controle conectado.
 
+## Uso com crianças em grupo
+
+O guia para escolas, OSCs e serviços públicos está em `docs/guia-guardioes-de-laguna.docx`. Há um resumo no jogo, em Para quem educa.
+
 ## Testes
 
 `npm test` roda um robô pelas cinco fases em cada modo e dificuldade e confere editor, mapa, toque, controle, brincadeiras, perguntas, narração e progresso salvo. `npm test -- ui`, `npm test -- minis` e `npm test -- fase farol` rodam só uma parte. Precisa do Playwright.
