@@ -22,7 +22,7 @@ const Save = {
 };
 Save.load();
 
-/* ---------- som: tudo sintetizado, nenhum arquivo ---------- */
+/* ---------- música e efeitos: tudo sintetizado ---------- */
 const Snd = {
   ac: null, tune: null, step: 0, next: 0,
   wake() {
@@ -34,7 +34,7 @@ const Snd = {
     }
     if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
   },
-  vol() { if (!this.ac) return; this.m.gain.value = Save.d.opt.music * .22; this.f.gain.value = Save.d.opt.sfx * .4; },
+  vol() { if (!this.ac) return; this.m.gain.cancelScheduledValues(0); this.m.gain.value = Save.d.opt.music * .22; this.f.gain.value = Save.d.opt.sfx * .4; },
   note(f, t, d, type, v, out, slide) {
     const o = this.ac.createOscillator(), g = this.ac.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
@@ -102,18 +102,31 @@ const TUNES = {
   farol: { bpm: 132, wave: 'square', ch: [-3, 5, 0, 7], min: [0], mel: [9, _, 12, 9, 4, _, 9, _, 5, _, 9, 12, 9, _, _, _, 7, 4, 7, 12, 16, _, 12, _, 14, _, 11, _, 7, _, 11, _] }
 };
 
-/* ---------- narração em português ---------- */
+/* ---------- narração: gravações do Kokoro em js/falas.js, uma por frase ----------
+   Um texto é dividido em frases, que tocam em sequência. Frase sem gravação cai na voz do aparelho. */
 const Voz = {
-  say(txt) {
-    if (!Save.d.opt.voice || !window.speechSynthesis) return;
+  vez: 0, tocando: false, prontas: {}, fontes: [], faltou: [],
+  frases(t) { return (t.match(/[^.!?]+[.!?]*/g) || []).map(x => x.trim().replace(/\.+$/, '')).filter(Boolean); },
+  async say(txt) {
+    if (!Save.d.opt.voice) return; this.stop(); const vez = this.vez, fs = this.frases(txt), falta = fs.filter(f => typeof FALAS === 'undefined' || !FALAS[f]); Snd.wake();
+    if (falta.length || !Snd.ac) { this.faltou.push(...falta); this.reserva(txt); return; }
+    this.tocando = true; const ac = Snd.ac;
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = .98; u.pitch = 1.12;
-      const v = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)).sort((a, b) => /BR/i.test(b.lang) - /BR/i.test(a.lang))[0];
-      if (v) u.voice = v; speechSynthesis.speak(u);
+      const sons = await Promise.all(fs.map(f => this.prontas[f] || (this.prontas[f] = ac.decodeAudioData(Uint8Array.from(atob(FALAS[f]), c => c.charCodeAt(0)).buffer)))); if (vez !== this.vez) return;
+      if (!this.saida) { this.saida = ac.createGain(); this.saida.gain.value = .95; this.saida.connect(ac.destination); }
+      let t = ac.currentTime + .03; this.musica(.35);
+      this.fontes = sons.map(b => { const s = ac.createBufferSource(); s.buffer = b; s.connect(this.saida); s.start(t); t += b.duration + .12; return s; });
+      this.fontes[this.fontes.length - 1].onended = () => { if (vez === this.vez) { this.tocando = false; this.musica(1); } };
+    } catch (e) { if (vez === this.vez) { this.tocando = false; this.reserva(txt); } }
+  },
+  musica(v) { if (!Snd.ac) return; const g = Snd.m.gain, t = Snd.ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(Save.d.opt.music * .22 * v, t, .12); }, // abaixa a música enquanto fala
+  reserva(txt) {
+    if (!window.speechSynthesis) return;
+    try {
+      const u = new SpeechSynthesisUtterance(txt), v = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)).sort((a, b) => /BR/i.test(b.lang) - /BR/i.test(a.lang))[0]; u.lang = 'pt-BR'; u.rate = 1.25; if (v) u.voice = v; speechSynthesis.speak(u);
     } catch (e) { /* aparelho sem voz */ }
   },
-  stop() { try { speechSynthesis.cancel(); } catch (e) { /* idem */ } }
+  stop() { this.vez++; if (this.tocando) this.musica(1); this.tocando = false; this.fontes.forEach(s => { try { s.stop(); } catch (e) { /* já parou */ } }); this.fontes = []; try { speechSynthesis.cancel(); } catch (e) { /* idem */ } }
 };
 
 /* ---------- controles: teclado, toque e controle de videogame ----------

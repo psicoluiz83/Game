@@ -1,4 +1,4 @@
-/* Física de cada irmão: inércia, rampas, coyote time, memória do pulo e a ajuda do modo Filhote. */
+/* Física de cada irmão: inércia, rampas, coyote time, memória do pulo e a ajuda do modo Fraldinha. */
 export const FIS = { vel: 5.3, acel: 34, freio: 30, ar: 20, g: 34, pulo: 12.1, coyote: .11, buffer: .13, queda: 19 };
 export class Jogador {
   constructor(i, dif, x, y) {
@@ -11,7 +11,7 @@ export class Jogador {
     if (this.bolha) return this.naBolha(dt, inp, m);
     let d = (inp.r ? 1 : 0) - (inp.l ? 1 : 0); if (this.tonto > .9) d = 0; if (d) this.dir = d;
     const pediu = inp.ja, segura = inp.a || inp.u; if (pediu) this.buf = FIS.buffer; else this.buf -= dt;
-    // ajuda do Filhote: pula sozinho antes de buracos, bichos e obstáculos
+    // ajuda do Fraldinha: pula sozinho antes de buracos, bichos e obstáculos
     if (this.filhote && this.chao && d) { const px = this.x + d * .55; if (this.beira(px, m) || m.perigo(this, d)) { this.buf = .05; this.auto = d; } }
     if (this.auto && !this.chao) { d = d || (m.solo(this.x) === null ? this.auto : 0); if (m.solo(this.x) === null) this.vx = this.auto * Math.max(Math.abs(this.vx), FIS.vel * .96); } else if (this.chao && this.buf <= 0) this.auto = 0;
     const alvo = d * FIS.vel, ac = (this.chao ? (d && Math.sign(d) === Math.sign(this.vx || d) ? FIS.acel : FIS.freio * 1.25) : FIS.ar) * dt; this.vx += clamp(alvo - this.vx, -ac, ac);

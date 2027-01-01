@@ -29,6 +29,10 @@ Start, Esc ou P pausam. Com dois controles, o primeiro é do Bernardo e o segund
 
 `npm test` roda um robô pela fase inteira em cada modo e dificuldade e confere menus, toque, controle, minijogo e progresso salvo. Precisa do Playwright.
 
+## Narração
+
+As falas são gravações feitas com o Kokoro (voz Dora, português do Brasil, velocidade 1,25x) e ficam em `js/falas.js`. Para mudar textos, voz ou velocidade, rode `tools/narra.py` e depois `npm run build`. As instruções estão no começo do arquivo.
+
 ## Organização
 
 - `js/`: conteúdo, save, som, controles e arte 2D

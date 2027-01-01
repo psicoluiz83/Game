@@ -82,9 +82,9 @@ const HATS = [
 ];
 
 const DIFS = [
-  { nome: 'Filhote', desc: 'Pula sozinho e nunca se machuca', hp: 99 },
+  { nome: 'Fraldinha', desc: 'Pula sozinho e nunca se machuca', hp: 99 },
   { nome: 'Aventureiro', desc: 'Cinco corações e desafios médios', hp: 5 },
-  { nome: 'Guardião', desc: 'Três corações, rápido e difícil', hp: 3 }
+  { nome: 'Pro', desc: 'Três corações, rápido e difícil', hp: 3 }
 ];
 const NOMES = ['Bernardo', 'Joaquim'];
 const HISTORIA = [

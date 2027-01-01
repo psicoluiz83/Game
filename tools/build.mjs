@@ -10,7 +10,7 @@ let h = t('index.html').replace(/<link rel="manifest".*\n/, '').replace('href="i
   .replace('<script>window.PWA = true;</script>\n', '').replace(/<script src="([^"]+)"><\/script>/g, (_, f) => `<script>${js(f)}</script>`);
 grava('dist/guardioes-de-laguna.html', h);
 // a versão do cache muda sozinha quando algum arquivo muda
-const arq = ['index.html', 'css/style.css', 'js/core.js', 'js/data.js', 'js/art.js', 'dist/jogo.js', 'fonts/grandstander.woff2', 'manifest.webmanifest', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/mascara-192.png', 'icons/mascara-512.png', 'icons/apple-180.png'], v = createHash('md5'); arq.forEach(f => v.update(le(f)));
+const arq = ['index.html', 'css/style.css', 'js/core.js', 'js/data.js', 'js/falas.js', 'js/art.js', 'dist/jogo.js', 'fonts/grandstander.woff2', 'manifest.webmanifest', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/mascara-192.png', 'icons/mascara-512.png', 'icons/apple-180.png'], v = createHash('md5'); arq.forEach(f => v.update(le(f)));
 grava('sw.js', `// Gerado por tools/build.mjs: guarda o jogo no aparelho para abrir sem internet.
 const V = 'guardioes-${v.digest('hex').slice(0, 10)}', A = ${JSON.stringify(['./', ...arq])};
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(A)).then(() => self.skipWaiting())));
