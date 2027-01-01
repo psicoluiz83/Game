@@ -26,6 +26,7 @@ export class Lagoa {
       this.leve.visible = true;
     }
   }
+  cor(c, brilho) { if (this.planar) this.planar.material.uniforms.waterColor.value.copy(c).multiplyScalar(.55); if (this.leve) { this.leve.material.color.copy(c); this.leve.material.envMapIntensity = brilho; } }
   update(t, x) {
     for (const m of [this.planar, this.leve]) if (m) m.position.set(x, this.y, -40);
     if (this.planar) this.planar.material.uniforms.time.value = t * .55;

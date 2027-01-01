@@ -3,28 +3,27 @@
 Uso: python tools/narra.py <pasta com model.onnx e pf_dora.bin> [voz] [velocidade]
 Precisa de: pip install kokoro-onnx soundfile, mais ffmpeg e node.
 Modelo e vozes: huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX (licença Apache 2.0).
-Os textos vêm de js/data.js; só entram os lugares das fases em FASES. As frases de aviso ficam em AVISOS.
+Os textos vêm de js/data.js; entram todas as fases, perguntas e brincadeiras. As frases de aviso ficam em AVISOS.
 """
 import base64, json, re, subprocess, sys
 import numpy as np, onnxruntime as rt
 from kokoro_onnx.tokenizer import Tokenizer
 
 PASTA = sys.argv[1]; VOZ = sys.argv[2] if len(sys.argv) > 2 else 'pf_dora'; VEL = float(sys.argv[3]) if len(sys.argv) > 3 else 1.25
-FASES = ['centro']
 AVISOS = ['Vamos de novo! Você consegue.', 'Boto dourado!', 'Metade do lixo já foi! A névoa está sumindo.', 'Tudo limpo! Os botos agradecem.', 'Ímã de conchas!', 'Escudo de estrela!',
-          'Asas de gaivota: pule duas vezes!', 'Trabalho em equipe!', 'Cada irmão numa placa para abrir o portão!', 'Bernardo chegou ao Marco!', 'Joaquim chegou ao Marco!',
-          'Empate de campeões!', 'Bernardo venceu!', 'Joaquim venceu!', 'Primeiro cristal de luz!', 'Vocês ganharam a figurinha do Centro Histórico.', 'Você ganhou a figurinha do Centro Histórico.',
-          'Vocês conseguiram o primeiro cristal de luz!', 'Você conseguiu o primeiro cristal de luz!',
-          'Hora de descansar! Vamos beber água e brincar lá fora?']
+          'Asas de gaivota: pule duas vezes!', 'Trabalho em equipe!', 'Cada criança numa placa para abrir o portão!', 'Chegou!', 'Toca aqui!',
+          'Segure o pulo para planar com a pandorga!', 'Rodopie para espantar a névoa!', 'Chame o boto com o botão de ação!', 'O vento leva você para o alto!',
+          'Isso mesmo!', 'Quase! Tente de novo.', 'A luz do Farol voltou!', 'Hora de descansar! Vamos beber água e brincar lá fora?']
+# nenhuma frase leva nome de criança: os nomes são digitados por elas e aparecem só na tela
 # como se fala, quando a escrita engana a voz
-FALA = {'Mussi': 'Mússi'}
+FALA = {'Mussi': 'Mússi', '126 metros': 'cento e vinte e seis metros', '3 mil metros': 'três mil metros', '10 metros': 'dez metros', '2 mil e 800': 'dois mil e oitocentos', '29 metros': 'vinte e nove metros'}
 
-d = json.loads(subprocess.check_output(['node', '-e', "const fs=require('fs');console.log(JSON.stringify(new Function(fs.readFileSync('js/data.js','utf8')+';return {LEVELS,LUGARES,PISTAS,MINIS,HISTORIA}')()))"]))
-textos = [t for _, t in d['HISTORIA']] + AVISOS
+d = json.loads(subprocess.check_output(['node', '-e', "const fs=require('fs');console.log(JSON.stringify(new Function('Save','clamp',fs.readFileSync('js/data.js','utf8')+';return {LEVELS,LUGARES,PISTAS,MINIS,HISTORIA,FINAL,PERGUNTAS,ORDEM}')({d:{}},(v,a,b)=>Math.min(b,Math.max(a,v)))))"]))
+textos = [t for _, t in d['HISTORIA'] + d['FINAL']] + AVISOS + [m['como'] for m in d['MINIS'].values()] + [f'Você conseguiu o {o} cristal de luz!' for o in d['ORDEM']] + [f'Vocês conseguiram o {o} cristal de luz!' for o in d['ORDEM']]
 for n, f in enumerate(d['LEVELS']):
-    if f['id'] not in FASES: continue
-    textos += [f['nome'], f['frase'], d['MINIS'][f['mini']]['como'], 'Próxima pista de Anita: ' + d['PISTAS'][n + 1]]
-    for i in [f['id'], *re.findall(r'\*(\w+)', f['t'])]: textos += d['LUGARES'][i]
+    textos += [f['nome'], f['frase']] + (['Próxima pista de Anita: ' + d['PISTAS'][n + 1]] if n + 1 < len(d['LEVELS']) else [])
+    for i in ([f['id']] if f['id'] in d['LUGARES'] else []) + re.findall(r'\*(\w+)', f['t']): textos += d['LUGARES'][i]
+    for per, _, certa, err in d['PERGUNTAS'][f['id']]: textos += [per, certa, *err]
 frases = []
 for t in textos:
     for x in re.findall(r'[^.!?]+[.!?]*', t):

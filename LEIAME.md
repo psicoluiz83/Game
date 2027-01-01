@@ -1,6 +1,8 @@
 # Guardiões de Laguna
 
-Aventura 3D com câmera lateral para um ou dois jogadores. Esta versão traz a Fase 1, Centro Histórico, com o minijogo Memória de Anita.
+Aventura 3D com câmera lateral para um ou dois jogadores. São cinco fases (Centro Histórico, Morro da Glória, Praias do Mar Grosso e do Gi, Lagoa com a Ponte e os Molhes, Farol de Santa Marta), sete brincadeiras e perguntas sobre a cidade.
+
+Cada criança monta o próprio personagem: nome, menina ou menino, idade (muda o tamanho), pele, cabelo, roupa, óculos, aparelho auditivo, cadeira de rodas e cordão de girassol. Tudo fica salvo só no aparelho; o jogo não envia dados.
 
 ## Como executar
 
@@ -17,17 +19,19 @@ O terminal mostra o endereço do computador e o endereço para abrir no celular 
 
 ## Controles
 
-| | Andar | Pular | Ação na memória |
-|---|---|---|---|
-| Bernardo | A e D | W ou espaço | Espaço |
-| Joaquim | setas | seta para cima ou Enter | Enter |
-| Controle | direcional | A, B, X ou Y | A |
+| | Andar | Pular | Ação | Deslizar |
+|---|---|---|---|---|
+| Jogador 1 | A e D | W ou espaço | F ou E | S |
+| Jogador 2 | setas | seta para cima ou Enter | Shift direito ou L | seta para baixo |
+| Controle | direcional | A ou Y | B, X ou RB | para baixo |
 
-Start, Esc ou P pausam. Com dois controles, o primeiro é do Bernardo e o segundo do Joaquim. Os botões de toque somem quando há controle conectado.
+No ar, segurar o pulo abre a pandorga e para baixo faz o pisão. A ação rodopia, espanta a névoa, quebra barris, chama os botos e faz o toca aqui.
+
+Start, Esc ou P pausam. Com dois controles, cada um é de um jogador. Os botões de toque somem quando há controle conectado.
 
 ## Testes
 
-`npm test` roda um robô pela fase inteira em cada modo e dificuldade e confere menus, toque, controle, minijogo e progresso salvo. Precisa do Playwright.
+`npm test` roda um robô pelas cinco fases em cada modo e dificuldade e confere editor, mapa, toque, controle, brincadeiras, perguntas, narração e progresso salvo. `npm test -- ui`, `npm test -- minis` e `npm test -- fase farol` rodam só uma parte. Precisa do Playwright.
 
 ## Narração
 
@@ -38,6 +42,6 @@ As falas são gravações feitas com o Kokoro (voz Dora, português do Brasil, v
 - `js/`: conteúdo, save, som, controles e arte 2D
 - `src/engine/`: renderização, qualidade, materiais, céu, água, partículas e câmera
 - `src/world/`: peças repetidas, pontos turísticos, itens e montagem da fase
-- `src/game/`: heróis, física, regras e memória
-- `src/ui/`: menus, placar e toque
+- `src/game/`: personagens, física, regras, brincadeiras e perguntas
+- `src/ui/`: menus, editor, mapa, placar e toque
 - `tools/`: build, servidor, ícones e testes

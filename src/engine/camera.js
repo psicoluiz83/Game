@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 export class Camera {
   constructor(cam) { this.c = cam; this.x = 0; this.y = 2; this.d = 15; this.olha = 0; this.tr = 0; this.t = 0; }
-  tremer(v) { this.tr = Math.min(1, this.tr + v); }
+  tremer(v) { if (Save.d.opt.calmo) return; this.tr = Math.min(1, this.tr + v); }
   /* metade da largura visível no plano do jogo */
   meia(d = this.d) { return Math.tan(this.c.fov * Math.PI / 360) * d * this.c.aspect; }
   segue(js, dt, ja) {

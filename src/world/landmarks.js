@@ -71,9 +71,9 @@ export const PONTOS = {
 };
 
 /* morro com Nossa Senhora da Glória e colinas do outro lado da lagoa */
-export function horizonte(mats, xf) {
+export function horizonte(mats, xf, serras = [[-88, 17, '#86a36a', .03], [-66, 9, '#8fae62', .05, 18]], mt = 'terra') {
   const g = new THREE.Group(), r = rng(8);
-  const serra = (z, h, base, k, f, pico) => { const w = xf + 260, nx = 90, geo = new THREE.PlaneGeometry(w, 30, nx, 5), P = geo.attributes.position, C = new Float32Array(P.count * 3), cc = new THREE.Color(); geo.rotateX(-Math.PI / 2); for (let i = 0; i < P.count; i++) { const x = P.getX(i), d = (P.getZ(i) + 15) / 30, e = Math.sin(d * Math.PI), y = e * h * (.45 + .3 * Math.sin(x * f) + .2 * Math.sin(x * f * 2.7 + 2) + .07 * r()); P.setY(i, base + y + (pico ? e * 15 * Math.exp(-((x - pico) ** 2) / 700) : 0)); cc.set(k).multiplyScalar(.85 + r() * .3); C.set([cc.r, cc.g, cc.b], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.computeVertexNormals(); const U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * w * .1, U.getY(i) * 3); const m = new THREE.Mesh(geo, mats.terra); m.position.set(xf / 2, 0, z); g.add(m); return m; };
-  serra(-88, 17, -2.2, '#86a36a', .03); serra(-66, 9, -2.2, '#8fae62', .05, 18);
+  const serra = (z, h, base, k, f, pico) => { const w = xf + 260, nx = 90, geo = new THREE.PlaneGeometry(w, 30, nx, 5), P = geo.attributes.position, C = new Float32Array(P.count * 3), cc = new THREE.Color(); geo.rotateX(-Math.PI / 2); for (let i = 0; i < P.count; i++) { const x = P.getX(i), d = (P.getZ(i) + 15) / 30, e = Math.sin(d * Math.PI), y = e * h * (.45 + .3 * Math.sin(x * f) + .2 * Math.sin(x * f * 2.7 + 2) + .07 * r()); P.setY(i, base + y + (pico ? e * 15 * Math.exp(-((x - pico) ** 2) / 700) : 0)); cc.set(k).multiplyScalar(.85 + r() * .3); C.set([cc.r, cc.g, cc.b], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.computeVertexNormals(); const U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * w * .1, U.getY(i) * 3); geo.userData.solto = true; const m = new THREE.Mesh(geo, mats[mt]); m.position.set(xf / 2, 0, z); g.add(m); return m; };
+  for (const [z, h, c, f, p] of serras) serra(z, h, -2.2, c, f, p);
   return g;
 }

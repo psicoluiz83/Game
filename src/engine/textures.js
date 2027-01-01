@@ -41,13 +41,16 @@ const receitas = {
   ferro(u, v, a, b, d) { const fer = ss(.5, .68, b * .6 + a * .4); return { h: .5 + fer * b * .6 + d * .1, c: mix3([.16, .18, .2], [.42, .2, .09], fer), r: mix(.38, .92, fer), m: 1 - fer * .9 }; },
   areia(u, v, a, b, d) { const o = .5 + .5 * Math.sin((v + a * .35) * TAU * 9), g = .86 + (d - .5) * .22 + o * .06; return { h: o * .4 + d * .3 + b * .3, c: [.9 * g, .76 * g, .54 * g], r: .9 + d * .1, m: 0 }; },
   terra(u, v, a, b, d) { const g = .7 + b * .5 + (d - .5) * .3; return { h: b * .8 + d * .3, c: mix3([.3 * g, .42 * g, .17 * g], [.44 * g, .33 * g, .2 * g], ss(.5, .66, a)), r: .92, m: 0 }; },
+  grama(u, v, a, b, d) { const q = ss(.3, .75, b * .6 + d * .5), seco = ss(.62, .8, a); return { h: d * .7 + b * .3, c: mix3(mix3([.4, .56, .2], [.66, .78, .34], q), [.8, .74, .42], seco * .45), r: .9 + d * .08, m: 0 }; },
+  asfalto(u, v, a, b, d) { const g = .46 + (d - .5) * .22 + (b - .5) * .1; return { h: d * .6 + b * .2, c: [g, g * 1.01, g * 1.04], r: .84 + d * .14, m: 0 }; },
+  rocha(u, v, a, b, d) { const f = ss(.46, .5, Math.abs(a - .5) + b * .4) * .0 + ss(.03, .0, Math.abs(a - .52)) * .5, g = .62 + b * .5 + (d - .5) * .24 - f * .5, limo = ss(.6, .78, b); return { h: b * .8 + d * .25 - f * .5, c: mix3([g, g * .96, g * .9], [g * .72, g * .78, g * .5], limo * .5), r: .86 + d * .12, m: 0 }; },
   tecido(u, v, a, b, d) { const x = Math.sin(u * TAU * 64), y = Math.sin(v * TAU * 64), t = x * y; return { h: .5 + t * .3 + b * .25, c: [.93 + t * .05 + (b - .5) * .1, .93 + t * .05 + (b - .5) * .1, .93 + t * .05 + (b - .5) * .1], r: .86 + d * .1, m: 0 }; },
   palha(u, v, a, b, d) { const x = Math.sin(u * TAU * 32), y = Math.sin(v * TAU * 32), t = Math.max(x * y, 0); return { h: t, c: [.8 + t * .2, .8 + t * .2, .8 + t * .2], r: .8, m: 0 }; },
   folha(u, v, a, b, d) { const g = .55 + b * .7 + (d - .5) * .5; return { h: b * .6 + d * .9, c: [g, g, g * .9], r: .72 + d * .2, m: 0 }; },
   cabelo(u, v, a, b, d) { const f = .5 + .5 * Math.sin((u + (a - .5) * .05) * TAU * 46 + b * 4), g = .86 + f * .14; return { h: f, c: [g, g, g], r: .5 + d * .2, m: 0 }; },
   liso(u, v, a, b, d) { return { h: b * .15 + d * .08, c: [.98, .98, .98], r: .5 + d * .1 + b * .1, m: 0 }; }
 };
-const FORCA = { calcada: 3, cantaria: 3, reboco: 1.2, telha: 4, madeira: 2, ferro: 1.2, areia: 1.5, terra: 2, tecido: .9, palha: 1.6, folha: 3, cabelo: 1.4, liso: .3 };
+const FORCA = { grama: 1.6, asfalto: 1.2, rocha: 3, calcada: 3, cantaria: 3, reboco: 1.2, telha: 4, madeira: 2, ferro: 1.2, areia: 1.5, terra: 2, tecido: .9, palha: 1.6, folha: 3, cabelo: 1.4, liso: .3 };
 
 function dataTex(data, srgb, aniso) {
   const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true;
