@@ -26,10 +26,11 @@ function leMenu() { menuAntes = menuAgora; menuAgora = [0, 1].map(i => { const o
 class App {
   async inicia() {
     try { await Promise.race([document.fonts.load('800 20px Grandstander'), espera(2500)]); } catch (e) { /* usa a fonte reserva */ }
-    const m = this.motor = new Motor($('#tela')); carga(.1); await espera(); preparar(m.q.tex); carga(.25); await espera(); const mats = this.mats = criarMateriais(m.q); carga(.6); await espera();
+    const m = this.motor = await Motor.cria(); carga(.1); await espera(); preparar(m.q.tex); carga(.25); await espera(); const mats = this.mats = criarMateriais(m.q); carga(.6); await espera();
     this.ceu = criarCeu(); m.cena.add(this.ceu); m.cena.environment = ambiente(m.r); m.cena.environmentIntensity = .62; this.lagoa = m.lagoa = new Lagoa(m.cena, -1.35, m.q); this.part = new Particulas(m.cena); this.ar = new Ar(m.cena, { baixa: 90, media: 180, alta: 300 }[m.nome] || 150); this.camera = new Camera(m.cam); this.v = new THREE.Vector3();
     this.herois = [0, 1].map(i => new Heroi(i, mats)); this.herois.forEach(h => m.cena.add(h.g)); this.retratos = new Retratos(this); carga(.75); await espera(); this.ui = window.UI = new Interface(this); this.toque = new Toque(); this.t = this.gelo = this.jogado = 0; this.atual = 0; this.cena = null; this.opcoes();
-    await this.menu(); carga(1); await espera(60); this.ult = performance.now(); m.r.setAnimationLoop(t => this.quadro(t)); $('#carga').classList.add('fim'); setTimeout(() => $('#carga').remove(), 700);
+    await this.menu(); carga(1); await espera(60); this.ult = performance.now(); m.r.setAnimationLoop(t => this.quadro(t)); $('#carga').classList.add('fim'); setTimeout(() => $('#carga').remove(), 700); window.ABERTURA.pronto();
+    m.r.domElement.addEventListener('webglcontextlost', () => { Save.put(); setTimeout(() => { if (m.r.getContext().isContextLost()) location.reload(); }, 4000); }); // o vídeo costuma voltar sozinho
   }
   /* opções que mexem em mais de um sistema */
   opcoes() { const o = Save.d.opt; document.body.classList.toggle('contraste', !!o.contraste); document.body.classList.toggle('calmo', !!o.calmo); this.part.calmo = !!o.calmo; }
@@ -46,16 +47,19 @@ class App {
   limpaTela() { Voz.stop(); if (this.saiMem) { this.saiMem(); this.saiMem = null; } this.mini = null; this.ui.semHud(); }
   async menu(depois) {
     if (this.recarrega) { location.reload(); return; } this.limpaTela(); Inp.solo = -1;
-    if (this.estado !== 'livre' || !this.fase) { this.ui.el.innerHTML = '<section class="tela espera"></section>'; await espera(); await this.nova({ modo: 'coop', quem: [0, 1], dif: [1, 1] }); this.fase.estado = 'menu'; }
+    if (this.estado !== 'livre' || !this.fase) { this.ui.el.innerHTML = '<section class="tela espera"></section>'; await espera(); await this.nova({ modo: 'coop', quem: [0, 1], dif: [1, 1] }, LEVELS.length - 1); this.fase.estado = 'menu'; }
     this.estado = 'menu'; this.palco(); Snd.play('menu'); Snd.clima(1); this.cansou() ? this.ui.descanso() : this.ui[depois || 'inicio']();
   }
-  /* quem aparece no cenário do menu: a dupla ou só quem está sendo editado */
-  palco(i) { const js = this.fase.js; for (const b of this.fase.L.barris) b.m.visible = false; js.forEach((j, n) => { j.x = i === undefined ? 9.3 + n * 1.4 : n === i ? 10 : 60; j.z = 1.1; j.y = this.fase.solo(j.x) ?? 0; }); this.edita = i; }
+  /* quem aparece ao pé do Farol no menu: a dupla, quem joga sozinho ou quem está sendo editado */
+  palco(i) {
+    const f = this.fase, L = f.L, x = this.px = f.marco.x + 3.4, so = this.ui.cfg.modo === 'solo' ? this.ui.cfg.um : -1; for (const l of [L.barris, L.bichos, L.perigos, L.caixas, L.bandeiras]) for (const b of l) { b.fora = b.ok = true; b.m.visible = false; } L.itens.forEach(o => { o.ok = true; if (o.m) o.m.visible = false; if (o.nev) o.nev.visible = false; });
+    f.js.forEach((j, n) => { j.x = i === undefined ? so < 0 ? x - .7 + n * 1.4 : n === so ? x : x - 90 : n === i ? x : x - 90; j.z = 1.9; j.y = f.solo(j.x) ?? 0; }); this.edita = i;
+  }
   cansou() { const l = +Save.d.opt.limit; return l > 0 && this.jogado > l * 60; }
   async comecar(n = this.atual) {
     if (this.cansou()) { this.ui.descanso(); return; }
     const refaz = this.estado === 'pausa' || this.ui.qual === 'resultado' && n === this.atual; this.atual = n; this.limpaTela(); this.ui.el.innerHTML = `<section class="tela espera"><p>${LEVELS[n].nome}</p></section>`; await espera(40); const c = this.cfg(), q = c.quem; await this.nova(c, n); Inp.solo = q.length > 1 ? -1 : q[0]; this.toque.monta(q, Save.d.diff); this.pausaPor = null;
-    if (!Save.d.intro) this.conta(HISTORIA, () => { Save.d.intro = true; Save.put(); this.vai(true); }); else this.vai(!refaz);
+    if (!Save.d.intro) this.conta(q.length > 1 ? HISTORIA : HISTORIA_SO, () => { Save.d.intro = true; Save.put(); this.vai(true); }); else this.vai(!refaz);
   }
   /* cenas com texto: a abertura e o final */
   conta(lista, fim) { this.roteiro = { lista, fim }; this.cena = 0; this.estado = 'historia'; this.camera.solta(); this.ui.historia(lista, 0); }
@@ -106,14 +110,15 @@ class App {
   desenha(dt) {
     const f = this.fase, c = this.camera, asp = this.motor.cam.aspect, em = this.estado === 'pausa' ? this.antes : this.estado; f.atualiza3D(dt);
     if (em === 'menu' || em === 'livre') {
-      if (this.edita !== undefined) { const j = f.js[this.edita], al = alturaDe(perfil(this.edita).idade), r = asp < 1; c.x = 10; c.plano(j.x + (r ? .1 : 1.3 * asp / 1.9), j.y + (r ? al * 2 - 2.3 : .95), r ? 10.3 : 5.1, j.x + (r ? 0 : 1.3 * asp / 1.9), j.y + (r ? al * 2 - 2.6 : .84), 1.1, dt || .016, 5); }
-      else { const q = asp < 1 ? 1.5 : 1, lado = asp < 1 ? 0 : this.ui.qual === 'inicio' ? -1.9 : 0; c.x = 10; c.plano(10 + lado + Math.sin(this.t * .2) * .5, 2.1, 7.6 * q, 10 + lado, asp < 1 ? .6 : 1.25, 0, dt || .016, 2.5); }
+      if (this.edita !== undefined) { const j = f.js[this.edita], al = alturaDe(perfil(this.edita).idade), r = asp < 1; c.x = j.x; c.plano(j.x + (r ? .1 : 1.3 * asp / 1.9), j.y + (r ? al * 2 - 2.3 : .95), r ? 11.1 : 5.9, j.x + (r ? 0 : 1.3 * asp / 1.9), j.y + (r ? al * 2 - 2.6 : .84), 1.9, dt || .016, 5); }
+      else { const r = asp < 1, ini = this.ui.qual === 'inicio', y = f.marco.y, X = this.px, s = Math.sin(this.t * .2) * .35; c.x = X; ini && !r ? c.plano(X - 5.2 + s, y + 1.3, 12.2, X - 5.2, y + 4.35, 0, dt || .016, 2.5) : ini ? c.plano(X - 1.9 + s, y + 1.4, 18.5, X - 1.9, y + 3.3, 0, dt || .016, 2.5) : c.plano(X + s, y + 2.1, r ? 11.4 : 7.6, X, y + (r ? .6 : 1.25), 0, dt || .016, 2.5); }
     } else if (em === 'historia' && f.estado !== 'premio') { const P = f.L.pontos, p = [P[3], P[7], P[1]][this.cena || 0] || P[0]; c.x = p.x; c.plano(p.x + Math.sin(this.t * .25) * 3, p.y + 4, 15, p.x, p.y + 3.4, -5, dt || .016, 1.3); }
     else if (f.estado === 'intro') { if (f.intro3D(dt)) this.fimIntro(); } else if (dt) f.camera3D(dt);
+    const aberta = em === 'menu' && this.edita === undefined && this.ui.qual === 'inicio' ? 48 : 32, lente = this.motor.cam; if (lente.fov !== aberta) { lente.fov = Math.abs(lente.fov - aberta) < .1 ? aberta : lente.fov + (aberta - lente.fov) * Math.min(1, (dt || .016) * 4); lente.updateProjectionMatrix(); } // lente aberta na entrada, para caber o Farol inteiro
     const u = this.motor.r.domElement.height / 2 / Math.tan(this.motor.cam.fov * Math.PI / 360); this.part.update(dt); this.ar.ga.visible = f.estado !== 'intro'; this.ar.update(this.t, c.x, c.y || 0, f.estado === 'menu' ? 1 : f.limpo, u); this.ceu.material.uniforms.uT.value = this.t; this.ceu.position.copy(this.motor.cam.position); this.lagoa.update(this.t, c.x); this.part.m.material.uniforms.uE.value = u; this.motor.foco(c.x, this.estado === 'jogo' ? c.y - 2 : 0); this.motor.desenha(dt || .016);
   }
 }
 const app = window.JOGO = new App(); window.THREE_REV = THREE.REVISION;
-app.inicia().catch(e => { console.error(e); const p = $('#carga p'); if (p) p.textContent = 'Não foi possível iniciar o 3D neste aparelho. Atualize o navegador e confira se a aceleração de vídeo está ligada.'; });
+app.inicia().catch(e => { console.error(e); window.ABERTURA.falhou(e); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.ui) app.pausar(true); Voz.stop(); if (Snd.ac) Snd.ac.suspend(); } else if (Snd.ac) Snd.ac.resume(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && window.PWA) navigator.serviceWorker.register('sw.js').catch(() => {});

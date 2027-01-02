@@ -87,6 +87,8 @@ const HISTORIA = [
   ['cena2', 'Os botos ficaram perdidos e pediram ajuda a uma dupla muito corajosa: vocês!'],
   ['cena3', 'Um velho mapa de Anita Garibaldi mostra o caminho. São cinco lugares, cinco cristais de luz e um tesouro no final!']
 ];
+/* quem joga sozinho ouve a história no singular */
+const HISTORIA_SO = HISTORIA.map(([c, t]) => c === 'cena2' ? [c, 'Os botos ficaram perdidos e pediram ajuda a uma criança muito corajosa: você!'] : [c, t]);
 const FINAL = [
   ['fim1', 'A luz voltou! O Farol brilha de novo e os barcos acham o caminho de casa.'],
   ['fim2', 'Dona Neblina só estava triste e sozinha. Agora ela é amiga e faz chuvinha para limpar a lagoa.'],

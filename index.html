@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#0d2b4e">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icone-192.png">
-<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="icon" href="icons/farol-192.png">
+<link rel="apple-touch-icon" href="icons/farol-apple-180.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -19,10 +19,28 @@
 <div id="aviso" aria-live="polite"></div>
 <div id="legenda" aria-hidden="true"></div>
 <div id="ui"></div>
-<div id="carga"><b>Guardiões de Laguna</b><div><i></i></div><p>Acendendo as luzes de Laguna...</p></div>
+<div id="carga">
+<svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#14366f"/><stop offset=".45" stop-color="#d9688a"/><stop offset=".72" stop-color="#ffb56b"/></linearGradient><linearGradient id="luz"><stop stop-color="#fff3c0" stop-opacity=".0"/><stop offset=".5" stop-color="#fff3c0" stop-opacity=".95"/><stop offset="1" stop-color="#fff3c0" stop-opacity="0"/></linearGradient></defs>
+<path fill="url(#ceu)" d="M0 0h1000v560H0z"/><circle cx="640" cy="330" r="120" fill="#ffe39a"/><path fill="url(#luz)" d="M640 128 1240 40v190zM640 128 40 40v190z"/>
+<path fill="#5b4a7d" d="M0 400q120-60 260-40t240-20 260 20 240-10v210H0z"/><path fill="#3c3566" d="M430 420q90-70 210-70t210 80v130H430z"/>
+<path fill="#fffaf0" d="M603 372 617 152h46l14 220z"/><path fill="#e6d9c8" d="M640 152h23l14 220h-37z"/><path fill="#1463a5" d="M632 200h16v24h-16zM631 252h18v26h-18z"/><path fill="#fffaf0" d="M606 144h68v10h-68zM520 340h78v36h-78zM682 340h78v36h-78z"/><path fill="#e24d30" d="M618 116a22 22 0 0 1 44 0zM512 340l20-20h54l20 20zM674 340l20-20h54l20 20z"/><path fill="#ffe07a" d="M621 116h38v28h-38z"/>
+<path fill="#1f7f9c" d="M0 420q60-16 125 0t125 0 125 0 125 0 125 0 125 0 125 0 125 0v140H0z"/><path fill="#125a7c" d="M0 470q60-16 125 0t125 0 125 0 125 0 125 0 125 0 125 0 125 0v90H0z"/></svg>
+<section><h1><span>Guardiões</span> <span>de Laguna</span></h1><div class="bar"><i></i></div><p>Acendendo as luzes de Laguna...</p><nav hidden><button>Tentar de novo</button><button>Abrir no modo leve</button></nav></section></div>
+<script>
+/* Abertura à prova de falhas: avisa quando algo não carrega e oferece saída. Se a última tentativa morreu no meio, entra no modo leve */
+window.ABERTURA = (() => {
+  const K = 'guardioes-abrindo', q = s => document.querySelector('#carga ' + s), ls = (m, v) => { try { return localStorage[m](K, v); } catch (e) { return null; } };
+  window.LEVE = !!ls('getItem') || location.hash === '#leve'; ls('setItem', 1);
+  const mostra = t => { if (!q('nav')) return; q('p').textContent = t; q('nav').hidden = false; };
+  const limpa = async () => { if (!navigator.onLine || !window.PWA) return; try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const c of await caches.keys()) await caches.delete(c); } catch (e) { /* segue sem limpar */ } };
+  const [de, leve] = document.querySelectorAll('#carga button'); de.onclick = async () => { ls('removeItem'); await limpa(); location.hash = ''; location.reload(); }; leve.onclick = async () => { await limpa(); location.hash = 'leve'; location.reload(); };
+  const rel = setTimeout(() => mostra('Está demorando mais que o normal. Espere um pouco ou escolha uma opção.'), 25000);
+  addEventListener('error', e => { if (e.target.tagName === 'SCRIPT' && !/voz-/.test(e.target.src)) mostra('Uma parte do jogo não carregou. Confira a internet e tente de novo.'); }, true);
+  return { pronto() { clearTimeout(rel); setTimeout(() => ls('removeItem'), 5000); }, falhou(e) { clearTimeout(rel); mostra('O jogo não conseguiu abrir neste aparelho. Feche outros aplicativos e tente de novo. Detalhe: ' + String(e && e.message || e).slice(0, 90)); } };
+})();
+</script>
 <script src="js/core.js"></script>
 <script src="js/data.js"></script>
-<script async src="js/falas.js"></script>
 <script src="js/art.js"></script>
 <script>window.PWA = true;</script>
 <script src="dist/jogo.js"></script>

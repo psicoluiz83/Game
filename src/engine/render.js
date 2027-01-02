@@ -12,7 +12,7 @@ export const NIVEIS = {
   alta: { dpr: 1.75, tex: 512, aniso: 8, sombra: 2048, reflexo: 512, post: true, pedras: 1, mato: 1, clima: true, ao: true, aa: true }
 };
 export function nivelInicial() {
-  const o = Save.d.opt.qual; if (NIVEIS[o]) return o;
+  if (window.LEVE) return 'baixa'; const o = Save.d.opt.qual; if (NIVEIS[o]) return o;
   const toque = matchMedia('(pointer:coarse)').matches, fraco = (navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4;
   return toque ? (fraco ? 'baixa' : 'media') : fraco ? 'media' : 'alta';
 }
@@ -40,10 +40,18 @@ class Final extends Pass {
   }
 }
 
+/* No app recém-aberto o Android às vezes ainda não liberou o vídeo: tenta de novo com calma, e cada vez pedindo menos */
+async function ligaVideo(aa) {
+  let erro; for (const ms of [0, 150, 300, 600, 1000, 1500, 2500]) {
+    if (ms) await new Promise(r => setTimeout(r, ms)); const velho = document.querySelector('#tela'), canvas = ms ? velho.cloneNode() : velho; if (ms) velho.replaceWith(canvas);
+    try { return new THREE.WebGLRenderer(ms < 600 ? { canvas, antialias: aa, powerPreference: 'high-performance' } : { canvas, antialias: false }); } catch (e) { erro = e; }
+  } throw erro;
+}
 export class Motor {
-  constructor(canvas) {
+  static async cria() { const q = NIVEIS[nivelInicial()]; return new Motor(await ligaVideo(q.aa && !q.post)); }
+  constructor(r) {
     this.nome = nivelInicial(); this.q = NIVEIS[this.nome]; this.esc = 1; this.amostras = []; this.espera = 3;
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: this.q.aa && !this.q.post, powerPreference: 'high-performance' });
+    this.r = r;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = this.q.post ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25; r.info.autoReset = false;
     this.cena = new THREE.Scene(); this.cena.fog = new THREE.FogExp2('#cdb0b0', .02);
     this.cam = new THREE.PerspectiveCamera(32, 1, .5, 400);
@@ -53,7 +61,7 @@ export class Motor {
     addEventListener('resize', () => this.tamanho()); this.tamanho();
   }
   tamanho() {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, this.q.dpr) * this.esc;
+    const w = this.w = innerWidth || document.documentElement.clientWidth || 640, h = this.h = innerHeight || document.documentElement.clientHeight || 360, d = Math.min(devicePixelRatio || 1, this.q.dpr) * this.esc;
     this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     if (this.q.post) {
       if (!this.comp) {
@@ -77,6 +85,7 @@ export class Motor {
     else if (m < 1 / 58 && this.esc < .8 && !this.subiu) { this.esc += .1; this.subiu = true; this.tamanho(); }
   }
   desenha(dt) {
+    if (innerWidth && innerHeight && (innerWidth !== this.w || innerHeight !== this.h)) this.tamanho(); // nem todo aparelho avisa quando a janela muda
     if (this.meia) { this.qd = !this.qd; if (this.qd) this.sol.shadow.needsUpdate = true; }
     this.r.info.reset(); this.q.post ? this.comp.render(dt) : this.r.render(this.cena, this.cam);
   }
