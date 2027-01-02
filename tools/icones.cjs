@@ -1,37 +1,20 @@
-// Gera os ícones do app: fotografa os heróis e o boto em 3D dentro do próprio jogo e monta a cena.
-// Uso: npm run build && node tools/icones.cjs && npm run build
+// Gera os ícones do app a partir do desenho abaixo: o Farol de Santa Marta aceso e o boto saltando.
+// Uso: node tools/icones.cjs && npm run build
 let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
-const fs = require('fs'), { spawn } = require('child_process'), PORTA = 8900 + Math.floor(Math.random() * 90);
+const onda = (y, a, cor) => `<path fill="${cor}" d="M-300 ${y}${' q64 -' + a + ' 128 0 t128 0'.repeat(1)}${' t128 0'.repeat(12)}V1500H-300z"/>`;
+const cena = `<defs><linearGradient id="c" x2="0" y2="1"><stop stop-color="#0f3a86"/><stop offset=".42" stop-color="#e0607f"/><stop offset=".68" stop-color="#ffb35c"/></linearGradient><linearGradient id="l"><stop stop-color="#fff2b8" stop-opacity=".15"/><stop offset=".5" stop-color="#fff2b8"/><stop offset="1" stop-color="#fff2b8" stop-opacity=".15"/></linearGradient></defs>
+<path fill="url(#c)" d="M-300-300h1624v1700H-300z"/><path fill="url(#l)" d="M512 262 1400 40v470zM512 262-376 40v470z"/><circle cx="512" cy="610" r="285" fill="#ffe07a"/>
+<g stroke="#0d2b4e" stroke-width="22" stroke-linejoin="round"><path fill="#fffaf0" d="M388 860 432 350h160l44 510z"/><path fill="#ffe89a" d="M448 210h128v120H448z"/><path fill="#fffaf0" d="M392 322h240v46H392z"/><path fill="#e8452c" d="M424 212a88 92 0 0 1 176 0z"/></g>
+<path fill="#e4d3c4" d="M522 379h62l40 470H522z"/><path fill="#1463a5" d="M478 440h48v74h-48zM474 575h52v80h-52z"/>
+${onda(800, 46, '#1f9ab0')}
+<g transform="translate(560 745) rotate(-14)"><path fill="#3d6fa8" stroke="#0d2b4e" stroke-width="22" stroke-linejoin="round" d="M-330 190C-300 20-150-120 50-120c40-70 90-95 135-92-22 38-30 72-26 108 62 22 112 56 146 98 40 2 78 14 92 34 8 18-20 32-62 30-30 34-82 44-132 34-20 46-62 76-112 80 12-34 14-62 6-92C10 76-110 110-190 200c6 50-18 96-62 124-8-40-30-66-66-78-44 14-90 6-120-26 30-28 68-38 108-30z"/><path fill="#e9f4fa" d="M318 62c-40 22-86 22-126 10C80 50-50 70-150 150c110-60 220-66 330-44 50 8 104-6 138-44z"/><circle cx="222" cy="-8" r="17" fill="#0d2b4e"/><circle cx="228" cy="-14" r="6" fill="#fff"/></g>
+${onda(905, 44, '#0f6f92')}`;
 (async () => {
-  const srv = spawn(process.execPath, ['tools/serve.mjs', PORTA]); await new Promise(r => srv.stdout.once('data', r));
-  const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await pw.chromium.launch();
   try {
-    const p = await b.newPage({ viewport: { width: 1200, height: 1200 } }); p.on('pageerror', e => console.log('ERRO', e.message));
-    await p.addInitScript(() => localStorage.setItem('guardioes-laguna-v1', JSON.stringify({ opt: { qual: 'media' }, intro: true })));
-    await p.goto(`http://localhost:${PORTA}/`); await p.waitForFunction(() => !document.querySelector('#carga'), null, { timeout: 60000 });
-    const saida = await p.evaluate(async () => {
-      const m = JOGO.motor, r = m.r, cena = m.cena, cam = m.cam; r.setAnimationLoop(null); cena.fog = null; cena.background = null; cena.environmentIntensity = .5; m.sol.castShadow = false; r.setClearColor(0, 0); r.toneMappingExposure = 1.02;
-      const boto = JOGO.fase.botos[0].clone(true); cena.add(boto); const luz = (c, i, x, y, z) => { const l = new m.sol.constructor(c, i); l.position.set(x, y, z); cena.add(l); }; m.sol.intensity = 0; luz('#ffe2c0', 2.1, -3, 4, 6); luz('#ffb066', 3.2, 4, 3, -4); luz('#8fc4ff', 1.6, -5, 2, -3);
-      const foto = async (o, pos, alvo, fov) => { cena.children.forEach(x => { x.visible = x === o || !!x.isLight; }); o.visible = true; cam.fov = fov; cam.position.set(...pos); cam.lookAt(...alvo); cam.updateProjectionMatrix(); r.setRenderTarget(null); r.clear(); r.render(cena, cam); const i = new Image(); i.src = r.domElement.toDataURL(); await i.decode(); return i; };
-      const fotos = []; for (const i of [0, 1]) { const h = JOGO.herois[i], q = i ? -1 : 1; h.chapeu('nenhum'); h.t = 1; for (let n = 0; n < 60; n++) h.anima({ x: 0, y: 0, vx: 0, vy: 0, chao: true, dir: 1, olhar: q * .3 }, .01); h.g.position.set(0, 0, 0); h.cab.rotation.z = -q * .1; h.cab.rotation.x = -.04; const s = h.alt; fotos.push(await foto(h.g, [0, 1.02 * s, 6 * s], [0, .9 * s, 0], 15)); }
-      boto.position.set(0, 0, 0); boto.scale.setScalar(1); boto.rotation.set(0, 0, 0); boto.updateMatrixWorld(true); boto.rotation.y = -.35; fotos.push(await foto(boto, [0, 0, 12], [0, 0, 0], 22));
-      const novo = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-      const corta = im => { const [c, g] = novo(im.width, im.height); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let a = c.width, e = 0, t = c.height, f = 0; for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3] > 20) { a = Math.min(a, x); e = Math.max(e, x); t = Math.min(t, y); f = Math.max(f, y); } const [s, k] = novo(e - a, f - t); k.drawImage(c, a, t, e - a, f - t, 0, 0, e - a, f - t); return s; };
-      const P = fotos.map(corta), T = 1024;
-      const fundo = g => {
-        let q = g.createLinearGradient(0, 0, 0, T * .78); q.addColorStop(0, '#0f4f9e'); q.addColorStop(.38, '#3f8fd0'); q.addColorStop(.72, '#ffc27a'); q.addColorStop(1, '#ff8f5a'); g.fillStyle = q; g.fillRect(0, 0, T, T);
-        g.save(); g.translate(512, 560); g.fillStyle = 'rgba(255,240,190,.17)'; for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(-105, -1000); g.lineTo(105, -1000); g.fill(); } g.restore();
-        q = g.createRadialGradient(512, 540, 200, 512, 540, 560); q.addColorStop(0, 'rgba(255,236,160,.95)'); q.addColorStop(1, 'rgba(255,214,120,0)'); g.fillStyle = q; g.fillRect(0, 0, T, T); g.fillStyle = '#ffe07a'; g.beginPath(); g.arc(512, 530, 335, 0, 7); g.fill(); g.fillStyle = '#fff0ae'; g.beginPath(); g.arc(512, 530, 290, 0, 7); g.fill();
-      };
-      const onda = (g, y, a, fase, cor) => { g.fillStyle = cor; g.beginPath(); g.moveTo(0, T); g.lineTo(0, y); for (let x = 0; x <= T; x += 8) g.lineTo(x, y + Math.sin(x / T * Math.PI * 4 + fase) * a); g.lineTo(T, T); g.fill(); };
-      // figurinha: o recorte ganha um contorno claro e uma sombra, como no álbum do jogo
-      const figura = (im, w, giro, borda) => { const e = w / im.width, h = im.height * e, f = borda * 3, [c, g] = novo(w + f * 2, h + f * 2), [s, k] = novo(c.width, c.height); g.drawImage(im, f, f, w, h); for (let a = 0; a < 48; a++) k.drawImage(c, Math.cos(a / 24 * Math.PI) * borda, Math.sin(a / 24 * Math.PI) * borda); k.globalCompositeOperation = 'source-in'; k.fillStyle = '#fffaf0'; k.fillRect(0, 0, s.width, s.height); k.globalCompositeOperation = 'source-over'; k.drawImage(c, 0, 0); return s; };
-      const poe = (g, s, x, y, giro = 0) => { g.save(); g.translate(x, y); g.rotate(giro); g.shadowColor = 'rgba(20,30,70,.38)'; g.shadowBlur = 34; g.shadowOffsetY = 14; g.drawImage(s, -s.width / 2, -s.height / 2); g.restore(); };
-      const cenaToda = (g, z) => { fundo(g); g.save(); g.translate(512, z < .9 ? 536 : 512); g.scale(z, z); g.translate(-512, -512); onda2(g, 0); poe(g, figura(P[2], 520, 0, 12), 545, 165, -.3); const B = figura(P[0], 500, 0, 15), J = figura(P[1], 455, 0, 15); poe(g, B, 300, 235 + B.height / 2, -.05); poe(g, J, 722, 345 + J.height / 2, .05); onda2(g, 1); g.restore(); };
-      const onda2 = (g, frente) => { g.save(); g.translate(-512, 0); g.scale(2, 1); if (!frente) onda(g, 735, 9, 0, '#2a9fb0'); else { onda(g, 905, 14, 1, '#1b8aa3'); onda(g, 950, 13, 2.6, '#0f6f8f'); g.fillStyle = '#0f6f8f'; g.fillRect(0, 1000, T, 400); } g.restore(); };
-      const sai = (n, forma, z) => { const [c, g] = novo(T); if (forma) { g.beginPath(); g.roundRect(0, 0, T, T, 220); g.clip(); } cenaToda(g, z); let a = c, w = T; while (w / 2 >= n) { const [d, k] = novo(w / 2); k.imageSmoothingQuality = 'high'; k.drawImage(a, 0, 0, w / 2, w / 2); a = d; w /= 2; } const [f, k] = novo(n); k.imageSmoothingQuality = 'high'; k.drawImage(a, 0, 0, n, n); return f.toDataURL('image/png').split(',')[1]; };
-      return { 'icone-192': sai(192, 1, 1), 'icone-512': sai(512, 1, 1), 'mascara-192': sai(192, 0, .84), 'mascara-512': sai(512, 0, .84), 'apple-180': sai(180, 0, .95) };
-    });
-    for (const n in saida) fs.writeFileSync(`icons/${n}.png`, Buffer.from(saida[n], 'base64')); console.log('ícones:', Object.keys(saida).join(', '));
-  } finally { await b.close(); srv.kill(); }
+    for (const [n, t, z, r] of [['farol-192', 192, 1, .22], ['farol-512', 512, 1, .22], ['farol-mascara-192', 192, .78, 0], ['farol-mascara-512', 512, .78, 0], ['farol-apple-180', 180, .94, 0]]) {
+      const p = await b.newPage({ viewport: { width: t, height: t } }); await p.setContent(`<style>*{margin:0}svg{display:block;border-radius:${r * 100}%}</style><svg width="${t}" height="${t}" viewBox="0 0 1024 1024"><g transform="translate(512 512) scale(${z}) translate(-512 -512)">${cena}</g></svg>`);
+      await p.screenshot({ path: `icons/${n}.png`, omitBackground: true }); await p.close();
+    }
+  } finally { await b.close(); }
 })();

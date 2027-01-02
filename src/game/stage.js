@@ -14,7 +14,7 @@ export class Fase {
   constructor(def, ctx, cfg) { // cfg: {modo:'solo'|'coop'|'comp', quem:[0]|[1]|[0,1], dif:[a,b]}
     Object.assign(this, { def, ctx, cfg, t: 0, agua: AGUA, estado: 'jogo', tempo: 0, figs: [], limpo: 0, ordem: [] }); const { motor, mats, herois } = ctx;
     this.difMundo = Math.min(...cfg.quem.map(i => cfg.dif[i])); const L = this.L = montar(def, mats, motor.q, this.difMundo); motor.cena.add(L.grupo); Object.assign(this, { solo: L.solo, plats: L.plats, portoes: L.portoes, ini: L.ini, fim: L.fim });
-    this.js = cfg.quem.map((i, n) => new Jogador(i, cfg.dif[i], 2.4 + (cfg.quem.length - n) * 1.1, 0)); this.bot = cfg.quem.length < 2 ? Object.assign(new Jogador(1 - cfg.quem[0], 0, 2.2, 0), { bot: true }) : null; this.todos = this.bot ? [...this.js, this.bot] : this.js; this.amizade = 5; this.toques = 0; this.cortinas = L.cortinas; this.ventos = L.ventos; this.queda = L.queda; this.dicas = {}; this.check = [3, 0]; herois.forEach((h, i) => { h.g.visible = true; h.chapeu(Save.d.hat[i]); });
+    this.js = cfg.quem.map((i, n) => new Jogador(i, cfg.dif[i], 2.4 + (cfg.quem.length - n) * 1.1, 0)); this.amizade = 5; this.toques = 0; this.cortinas = L.cortinas; this.ventos = L.ventos; this.queda = L.queda; this.dicas = {}; this.check = [3, 0]; herois.forEach((h, i) => { h.g.visible = cfg.quem.includes(i); h.chapeu(Save.d.hat[i]); });
     this.marco = L.pontos[L.pontos.length - 1]; const tr = L.segs.find(s => s.T !== L.tema); this.troca = tr && def.minis.length > 1 ? tr.x0 : 0; this.total = L.itens.filter(i => i.t === 'lixo').length; this.dourados = L.itens.filter(i => i.t === 'dourado').length;
     // itens repetidos desenhados por instancing
     this.lotes = {}; const g = this.g = new THREE.Group(); motor.cena.add(g);
@@ -29,7 +29,7 @@ export class Fase {
     for (const p of L.portoes) this.fazPortao(p); this.farl = Prop.farolLonge(); this.farl.position.set(34, AGUA + 1, -62); this.farl.rotation.y = .2; g.add(this.farl); this.dona = Prop.neblina(); this.dona.visible = false; g.add(this.dona);
     if (def.id === 'farol') { const m = L.pontos[L.pontos.length - 1]; this.feixe = Prop.feixe(46); this.feixe.position.set(m.x, m.y + 12.6, -5.6); g.add(this.feixe); } pintaCeu(ctx.ceu, L.tema.ceu); clima.uVento.value = 0;
     for (const p of L.plats) if (p.mov) p.x0i = p.mov[0];
-    this.bolhas = this.todos.map(() => { const b = Prop.bolha(); b.visible = false; g.add(b); return b; }); this.botos = [0, 1, 2].map(i => { const b = Prop.boto(); b.scale.setScalar(1.25); b.f = i * 2.3; g.add(b); return b; });
+    this.bolhas = this.js.map(() => { const b = Prop.bolha(); b.visible = false; g.add(b); return b; }); this.botos = [0, 1, 2].map(i => { const b = Prop.boto(); b.scale.setScalar(1.25); b.f = i * 2.3; g.add(b); return b; });
     this.nuv = []; for (let i = 0; i < 26; i++) { const n = manchaNevoa(9 + i % 4 * 3, .34); n.position.set(0, 1 + i % 3, -4 - (i * 5) % 22); n.off = i * 5.3; g.add(n); this.nuv.push(n); }
     this.cam().segue(this.js, 1, true); this.atualiza3D(0);
   }
@@ -73,12 +73,9 @@ export class Fase {
   }
   /* toca aqui: os dois por perto batem as mãos e ganham velocidade */
   toca(dt, acao) {
-    this.amizade -= dt; const a = this.js[0], b = this.js[1] || this.bot; if (!b || this.estado !== 'jogo' || a.bolha || b.bolha || !a.chao || !b.chao || Math.abs(a.x - b.x) > (this.bot ? 1.9 : 1.25) || Math.abs(a.y - b.y) > .5 || a.toca > 0) return;
-    const auto = this.js.some(j => j.filhote) && this.amizade < -7; if (!(auto || (acao && this.amizade < 0))) return; this.amizade = 5; this.toques++; const { part, ui } = this.ctx, mx = (a.x + b.x) / 2; for (const j of [a, b]) { j.toca = .75; j.turbo = 4; j.giro = 0; if (Math.abs(j.vx) < 1) j.dir = j.x < mx ? 1 : -1; if (!j.bot) j.pontos += 2; }
+    this.amizade -= dt; const a = this.js[0], b = this.js[1]; if (!b || this.estado !== 'jogo' || a.bolha || b.bolha || !a.chao || !b.chao || Math.abs(a.x - b.x) > 1.25 || Math.abs(a.y - b.y) > .5 || a.toca > 0) return;
+    const auto = this.js.some(j => j.filhote) && this.amizade < -7; if (!(auto || (acao && this.amizade < 0))) return; this.amizade = 5; this.toques++; const { part, ui } = this.ctx, mx = (a.x + b.x) / 2; for (const j of [a, b]) { j.toca = .75; j.turbo = 4; j.giro = 0; if (Math.abs(j.vx) < 1) j.dir = j.x < mx ? 1 : -1; j.pontos += 2; }
     Snd.fx('toca'); part.solta('coracao', mx, a.y + 1.5, 10, .3); part.solta('brilho', mx, a.y + 1.4, 14, .3); this.ctx.congela(.06); this.cam().tremer(.22); Tato.bate(25, .5); if (this.toques < 3) ui.aviso('Toca aqui!', true);
-  }
-  guia(dt) { // companhia automática de quem joga sozinho
-    const b = this.bot, j = this.js[0]; if (!b) return; const o = {}; if (this.estado === 'jogo' && !b.bolha) { const alvo = j.x - 1.35 * (j.dir || 1), dx = (j.chegou ? j.x - 1.5 : alvo) - b.x; if (Math.abs(dx) > (Math.abs(b.vx) > 1 ? .3 : .8)) o[dx > 0 ? 'r' : 'l'] = true; const novo = (j.y > b.y + .9 && Math.abs(j.x - b.x) < 3.4 && j.chao) || (!j.chao && j.vy > 6 && Math.abs(j.x - b.x) < 2); if (novo && b.chao && (b.esp = (b.esp || 0) + dt) > .16) { o.ja = o.a = true; b.esp = 0; } if (j.y > b.y + .5) o.a = true; b.longe = Math.abs(j.x - b.x) > 7.5 || (j.y - b.y > 3.2 && !b.sopro) ? (b.longe || 0) + dt : 0; if (b.longe > .8 && !j.bolha) { b.longe = 0; b.embolha(); } } b.passo(dt, o, this);
   }
   passo(dt) {
     this.t += dt; if (this.estado === 'jogo') this.tempo += dt; const L = this.L, js = this.js, { part, ui } = this.ctx, vel = [.55, 1, 1.45][this.difMundo];
@@ -104,7 +101,7 @@ export class Fase {
         if (!so && on.some(Boolean)) { p.esp = (p.esp || 0) + dt; if (p.esp > 15) p.aberto = true; } }
       p.h += ((p.aberto ? 1 : 0) - p.h) * Math.min(1, dt * 3);
     }
-    if (js.length > 1 && this.estado === 'jogo') this.dupla(dt); if (this.troca && !this.meio && this.estado === 'jogo' && js.every(j => j.bolha || j.x > this.troca + 1.5)) { this.meio = true; this.ctx.meio(this); return; } this.guia(dt); this.toca(dt, acao); this.chegada(dt);
+    if (js.length > 1 && this.estado === 'jogo') this.dupla(dt); if (this.troca && !this.meio && this.estado === 'jogo' && js.every(j => j.bolha || j.x > this.troca + 1.5)) { this.meio = true; this.ctx.meio(this); return; } this.toca(dt, acao); this.chegada(dt);
   }
   espanta(b, j, pisou) { b.fuga = .9; b.vy = 7; Snd.fx('stomp'); this.ctx.part.solta('poeira', b.x, b.y + .3, 8, 0); if (pisou) { j.pontos += 3; this.cam().tremer(.18); } }
   dupla(dt) { // ninguém fica para trás: quem sai do enquadramento volta numa bolha
@@ -115,7 +112,7 @@ export class Fase {
     if (this.ordem.length) { this.fimT = (this.fimT || 0) + dt; const falta = this.js.find(j => !j.chegou); if (falta && this.fimT > 7 && !falta.bolha) falta.embolha(); if (!falta && (this.fimD = (this.fimD || 0) + dt) > 1.3) { this.estado = 'mini'; this.ctx.chegou(this); } }
   }
   premio() { // cristal de luz da fase
-    this.estado = 'premio'; this.tp = 0; if (this.feixe) { this.feixe.visible = true; this.farl.luz.visible = true; } this.limpo = 1; this.feitosP = 1; const c = this.cr = Prop.cristal(); c.position.set(this.marco.x, this.marco.y + 6, -.6); c.alvo = this.marco.y + 2.9; c.t = 0; this.g.add(c); this.todos.forEach((j, i) => { j.bolha = null; j.vx = j.vy = 0; j.chao = true; j.x = this.marco.x - 1.1 + i * 2.2; j.y = this.solo(j.x); j.feliz = 99; }); Snd.fx('win'); this.cam().tremer(.3);
+    this.estado = 'premio'; this.tp = 0; if (this.feixe) { this.feixe.visible = true; this.farl.luz.visible = true; } this.limpo = 1; this.feitosP = 1; const c = this.cr = Prop.cristal(); c.position.set(this.marco.x, this.marco.y + 6, -.6); c.alvo = this.marco.y + 2.9; c.t = 0; this.g.add(c); this.js.forEach((j, i) => { j.bolha = null; j.vx = j.vy = 0; j.chao = true; j.x = this.marco.x + (this.js.length > 1 ? i * 2.2 - 1.1 : 0); j.y = this.solo(j.x); j.feliz = 99; }); Snd.fx('win'); this.cam().tremer(.3);
   }
   atualiza3D(dt) {
     const L = this.L, t = this.t, cx = this.cam().x, { herois, part, motor } = this.ctx;
@@ -135,10 +132,10 @@ export class Fase {
     const alvo = this.feitosP || (this.feitos || 0) / this.total; this.limpo += (alvo - this.limpo) * Math.min(1, dt * .7); const q = this.estado === 'menu' ? 1 : this.limpo, lz = L.tema.luz, q2 = suave(0, 1, q); clima.uLimpo.value = q; clima.uVento.value = t;
     for (const n of this.nuv) { const w = 138, X = ((n.off + t * .35 - cx) % w + w * 1.5) % w - w / 2; n.position.x = cx + X * .4; n.position.y = Math.max(0, this.cam().y - 3) + 1 + n.off % 3; n.material.opacity = .36 * (1 - q) ** 1.3; n.material.color.set('#a596c0').lerp(C1.set('#ffd9ae'), q); n.visible = n.material.opacity > .01; }
     motor.cena.fog.density = lerp(lz.dens[0], lz.dens[1], Math.sqrt(q)) * (Save.d.opt.contraste ? .6 : 1); motor.cena.fog.color.set(lz.fog[0]).lerp(C0.set(lz.fog[1]), q2); motor.sol.color.set(lz.sol[0]).lerp(C0.set(lz.sol[1]), q2); motor.sol.intensity = lerp(lz.forca[0], lz.forca[1], q2); motor.cena.environmentIntensity = lerp(.5, .68, q2); motor.hemi.color.set('#9fb0e6').lerp(C0.set('#ffdcae'), q2); this.ctx.lagoa.cor(C1.set(lz.agua[0]).lerp(C0.set(lz.agua[1]), q2), lerp(.8, 1.5, q2)); this.ctx.ceu.material.uniforms.uLimpo.value = q; if (motor.final) motor.final.q.material.uniforms.lim.value = q; if (this.estado === 'jogo' && Math.abs(q - (this.sm ?? -1)) > .03) { this.sm = q; Snd.clima(q); }
-    this.farl.visible = this.def.id !== 'farol' || this.estado === 'intro' || this.estado === 'menu'; if (this.farl.feixe.visible) this.farl.feixe.rotation.y = t * .8; if (this.feixe && this.feixe.visible) { this.feixe.rotation.y = t * .7; } if (this.dona.visible) this.dona.vive(t);
-    const js = this.todos; js.forEach((j, n) => {
+    this.farl.visible = this.def.id !== 'farol' || this.estado === 'intro'; if (this.feixe) { if (this.estado === 'menu') this.feixe.visible = true; this.feixe.children[0].material.uniforms.uF.value = this.estado === 'menu' ? .4 : 1; } if (this.farl.feixe.visible) this.farl.feixe.rotation.y = t * .8; if (this.feixe && this.feixe.visible) { this.feixe.rotation.y = t * .7; } if (this.dona.visible) this.dona.vive(t);
+    const js = this.js; js.forEach((j, n) => {
       const ou = js[1 - n]; const h = herois[j.i], emB = !!j.bolha, parado = Math.abs(j.vx) < .3; h.anima({ x: j.x, y: j.y, z: j.z, vx: emB ? 0 : j.vx, vy: j.vy, chao: j.chao, dir: j.dir, feliz: j.feliz > 0, tonto: j.tonto > 0, giro: j.giro, desl: j.desl, pisao: j.pisao, plana: j.plana && !emB, toca: j.toca, uau: j.uau, susto: !!ou && (!!ou.bolha || ou.tonto > 0) && this.estado === 'jogo', solo: j.plat ? null : x => this.solo(x) ?? j.y, olhar: this.ctx.edita !== undefined && this.estado === 'menu' ? Math.sin(t * .6) * .55 : j.feliz > 0 || this.estado !== 'jogo' ? 0 : parado && j.chao && t - (j.mov || 0) > 2.5 ? .1 : undefined }, dt || .016); if (!parado) j.mov = t; h.g.visible = !(j.inv > 0 && j.tonto <= 0 && t * 12 % 1 < .4 && !emB);
-      if (h.passo) { if (!j.bot) Snd.fx('passo', { tom: 1.5 - j.alt * .45, mat: j.plat ? 'madeira' : L.temaEm(j.x).som }); if (Math.abs(j.vx) > 4) part.solta('poeira', j.x - j.dir * .2, j.y, 1, j.z); } const b = this.bolhas[n]; b.visible = emB || j.poder === 'escudo'; if (b.visible) { b.position.set(j.x, j.y + .82 * h.alt, j.z); b.scale.setScalar((emB ? 1.25 : 1.1) * (1 + Math.sin(t * 5) * .03)); } if (j.poder && j.poder !== 'escudo' && Math.random() < dt * 14) part.solta('brilho', j.x, j.y + .8, 1, j.z);
+      if (h.passo) { Snd.fx('passo', { tom: 1.5 - j.alt * .45, mat: j.plat ? 'madeira' : L.temaEm(j.x).som }); if (Math.abs(j.vx) > 4) part.solta('poeira', j.x - j.dir * .2, j.y, 1, j.z); } const b = this.bolhas[n]; b.visible = emB || j.poder === 'escudo'; if (b.visible) { b.position.set(j.x, j.y + .82 * h.alt, j.z); b.scale.setScalar((emB ? 1.25 : 1.1) * (1 + Math.sin(t * 5) * .03)); } if (j.poder && j.poder !== 'escudo' && Math.random() < dt * 14) part.solta('brilho', j.x, j.y + .8, 1, j.z);
     });
     if (this.cr) { const c = this.cr; c.t += dt; c.position.y += (c.alvo - c.position.y) * Math.min(1, dt * 1.6); c.rotation.y = c.t * 1.6; if (Math.random() < dt * 20) part.solta('brilho', c.position.x, c.position.y, 1, -.5); }
   }
@@ -147,7 +144,7 @@ export class Fase {
   intro3D(dt) {
     const t = this.it += dt, c = this.cam().c, F = this.farl.position, k = suave(2.3, 5.5, t), y = Math.sin(k * Math.PI) * 9, z0 = c.aspect < 1 ? 44 : 32; c.position.set(lerp(F.x - 9 + t * .7, this.camF.x, k), lerp(9.5, this.camF.y, k) + y * .55, lerp(F.z + z0, this.camF.z, suave(0, 1, k))); c.lookAt(CV.set(lerp(F.x - 1, this.camA.x, k), lerp(9.6, this.camA.y, k) + y * .45, lerp(F.z, this.camA.z, k)));
     this.dona.position.set(F.x - 4.6 - suave(1.9, 3.6, t) * 16, 13 + Math.sin(t * 1.4) * .4 + suave(1.9, 3.6, t) * 5, F.z + 6); this.dona.scale.setScalar(1.15); if (t > 3.8) this.dona.visible = false;
-    const b = this.botos[0], q = clamp((t - 5) / 1.5, 0, 1); b.visible = q > 0 && q < 1; if (b.visible) { b.position.set(this.camA.x - 2.4 + q * 4.2, AGUA + Math.sin(q * Math.PI) * 3.1 - .4, 4.6); b.rotation.z = Math.cos(q * Math.PI) * .9; if (!this.ib) { this.ib = true; Snd.fx('boto'); this.ctx.part.solta('agua', b.position.x, AGUA, 18, 4.6); this.todos.forEach(j => { j.feliz = 1.6; }); } } else if (this.ib === true && q >= 1) { this.ib = 2; this.ctx.part.solta('agua', this.camA.x + 1.8, AGUA, 18, 4.6); Snd.fx('splash'); }
+    const b = this.botos[0], q = clamp((t - 5) / 1.5, 0, 1); b.visible = q > 0 && q < 1; if (b.visible) { b.position.set(this.camA.x - 2.4 + q * 4.2, AGUA + Math.sin(q * Math.PI) * 3.1 - .4, 4.6); b.rotation.z = Math.cos(q * Math.PI) * .9; if (!this.ib) { this.ib = true; Snd.fx('boto'); this.ctx.part.solta('agua', b.position.x, AGUA, 18, 4.6); this.js.forEach(j => { j.feliz = 1.6; }); } } else if (this.ib === true && q >= 1) { this.ib = 2; this.ctx.part.solta('agua', this.camA.x + 1.8, AGUA, 18, 4.6); Snd.fx('splash'); }
     return t > 6.9;
   }
   fimIntro() { this.estado = 'jogo'; this.dona.visible = false; this.botos[0].visible = false; this.cam().solta(); }

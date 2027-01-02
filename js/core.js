@@ -10,7 +10,7 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5
 const Save = {
   key: 'guardioes-laguna-v1',
   base: () => ({ stars: {}, stickers: [], shells: 0, hats: ['nenhum'], hat: ['nenhum', 'nenhum'], diff: [1, 1],
-    opt: { music: .5, sfx: .8, voice: true, limit: 0, free: false, saber: true, cap: true, contraste: false, calmo: matchMedia('(prefers-reduced-motion:reduce)').matches, vibra: true }, intro: false, end: false, wins: [0, 0], coop: 0, best: {}, perfis: null, pronto: false, vezes: {}, saber: {} }),
+    opt: { music: .5, sfx: .8, voice: true, voz: 'brian', limit: 0, free: false, saber: true, cap: true, contraste: false, calmo: matchMedia('(prefers-reduced-motion:reduce)').matches, vibra: true }, intro: false, end: false, wins: [0, 0], coop: 0, best: {}, perfis: null, pronto: false, vezes: {}, saber: {} }),
   d: null,
   load() {
     this.d = this.base();
@@ -115,7 +115,7 @@ const TUNES = {
   farol: { bpm: 132, wave: 'square', ch: [-3, 5, 0, 7], min: [0], mel: [9, _, 12, 9, 4, _, 9, _, 5, _, 9, 12, 9, _, _, _, 7, 4, 7, 12, 16, _, 12, _, 14, _, 11, _, 7, _, 11, _] }
 };
 
-/* ---------- narração: gravações do Kokoro em js/falas.js, uma por frase ----------
+/* ---------- narração: gravações em js/voz-<nome>.js, uma por frase; cada voz só é carregada quando escolhida ----------
    Um texto é dividido em frases, que tocam em sequência. Frase sem gravação cai na voz do aparelho. */
 const Leg = { // legenda: acompanha cada frase falada e continua valendo com a narração desligada
   ts: [], el: null,
@@ -123,17 +123,22 @@ const Leg = { // legenda: acompanha cada frase falada e continua valendo com a n
   some() { this.ts.forEach(clearTimeout); this.ts = []; if (this.el) this.el.className = ''; }
 };
 const Voz = {
-  vez: 0, tocando: false, prontas: {}, fontes: [], faltou: [],
+  vez: 0, tocando: false, prontas: {}, fontes: [], faltou: [], pede: {},
+  /* traz o arquivo da voz escolhida; no arquivo único todas já estão na página */
+  carrega(n = Save.d.opt.voz) {
+    const V = window.VOZES || (window.VOZES = {}); if (V[n]) return Promise.resolve(V[n]);
+    return this.pede[n] || (this.pede[n] = new Promise(r => { const s = document.createElement('script'); s.src = `js/voz-${n}.js`; s.onload = () => r(V[n]); s.onerror = () => { delete this.pede[n]; s.remove(); r(null); }; document.head.append(s); }));
+  },
   frases(t) { return (t.match(/[^.!?]+[.!?]*/g) || []).map(x => x.trim().replace(/\.+$/, '')).filter(Boolean); },
   /* leg: falso quando o texto já está escrito na tela. fim: chamado quando a fala termina */
   async say(txt, { leg = true, fim } = {}) {
     this.stop(); const vez = this.vez, fs = this.frases(txt), ler = fs.map(f => 1 + f.length * .06), acaba = s => { this.tf = setTimeout(() => { if (vez === this.vez && fim) fim(); }, s * 1000); };
     const mudo = () => { if (leg) Leg.mostra(fs, ler); acaba(ler.reduce((a, b) => a + b, 0)); };
-    if (!Save.d.opt.voice) return mudo(); const falta = fs.filter(f => typeof FALAS === 'undefined' || !FALAS[f]); Snd.wake();
+    if (!Save.d.opt.voice) return mudo(); Snd.wake(); const n = Save.d.opt.voz, F = await this.carrega(n); if (vez !== this.vez) return; const falta = fs.filter(f => !F || !F[f]);
     if (falta.length || !Snd.ac) { this.faltou.push(...falta); this.reserva(txt); return mudo(); }
     this.tocando = true; const ac = Snd.ac;
     try {
-      const sons = await Promise.all(fs.map(f => this.prontas[f] || (this.prontas[f] = ac.decodeAudioData(Uint8Array.from(atob(FALAS[f]), c => c.charCodeAt(0)).buffer)))); if (vez !== this.vez) return;
+      const sons = await Promise.all(fs.map(f => this.prontas[n + f] || (this.prontas[n + f] = ac.decodeAudioData(Uint8Array.from(atob(F[f]), c => c.charCodeAt(0)).buffer)))); if (vez !== this.vez) return;
       if (!this.saida) { this.saida = ac.createGain(); this.saida.gain.value = .95; this.saida.connect(ac.destination); }
       let t = ac.currentTime + .03; this.musica(.35); if (leg) Leg.mostra(fs, sons.map(b => b.duration + .12));
       this.fontes = sons.map(b => { const s = ac.createBufferSource(); s.buffer = b; s.connect(this.saida); s.start(t); t += b.duration + .12; return s; });
@@ -149,6 +154,8 @@ const Voz = {
   },
   stop() { this.vez++; clearTimeout(this.tf); Leg.some(); if (this.tocando) this.musica(1); this.tocando = false; this.fontes.forEach(s => { try { s.stop(); } catch (e) { /* já parou */ } }); this.fontes = []; try { speechSynthesis.cancel(); } catch (e) { /* idem */ } }
 };
+
+if (Save.d.opt.voice) Voz.carrega();
 
 /* ---------- vibração curta no celular e no controle ---------- */
 const Tato = { bate(ms = 18, f = .4, i = 0) { if (!Save.d.opt.vibra || Save.d.opt.calmo) return; try { if (Inp.pads) { const p = [...navigator.getGamepads()].filter(Boolean)[i] || [...navigator.getGamepads()].filter(Boolean)[0]; if (p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: ms * 4, strongMagnitude: f, weakMagnitude: f }).catch(() => {}); } else if (UI.app && UI.app.toque.usa && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* aparelho sem vibração */ } } };
